@@ -1,97 +1,43 @@
-[中文](./README.md)
-
 # de-ai-flavor
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Language](https://img.shields.io/badge/language-Markdown-lightgrey.svg)
-![Claude Code](https://img.shields.io/badge/Claude%20Code-Skill-orange.svg)
+[中文](./README.md)
 
-A Claude Code skill that strips AI tone from drafts, tweets, and Markdown — and rewrites them in your own voice.
+![License](https://img.shields.io/badge/License-MIT-blue.svg)
+![Language](https://img.shields.io/badge/Language-Markdown-lightgrey.svg)
 
-## What this skill fixes
+An agent skill that removes the "AI flavor" from Chinese writing. Give it an AI-generated or AI-assisted article, and it rewrites the text toward an authentic human voice.
 
-AI-written prose has a few telltale fingerprints:
+## Core design: two opposite tracks
 
-- Symmetric paragraphs, parallel triples, perfectly balanced lists
-- Glue words everywhere: however, therefore, in conclusion, moreover
-- Every paragraph ends on a polished aphorism
-- The whole piece floats at concept level — no concrete detail
-- Numbered lists + summary tables doing the thinking for the reader
+"AI flavor" means opposite things in different genres, so the skill classifies the text first and then picks a rewrite direction:
 
-Put them together and any reader smells the machine. This skill scans for all six classes of issues, then rewrites against five forced actions.
+| Genre | What AI flavor looks like | Rewrite direction |
+|---|---|---|
+| Opinion writing (tweets, essays) | Too symmetric, too abstract, no human imperfections | More colloquial, more human |
+| Technical retelling (translations, tech blogs) | Translationese, Europeanized syntax, sloppy colloquial metaphors, terminology drift | More formal, more precise |
 
-## Flow
+The two tracks must never be mixed: adding hesitation to a technical retelling, or adding jargon-dense lists to an opinion piece, moves the text in the wrong direction.
 
-```
-Draft ──► Step 0  Load the style profile
-       │
-       ▼
-       Step 1  Diagnose 6 AI-tone problems
-       │
-       ▼
-       Step 2  Apply the 5 forced rewrite actions (A–E)
-       │
-       ▼
-       Step 3  Check abstract↔concrete alternation
-       │
-       ▼
-       Step 4  Output a before/after diff
-       │
-       ▼
-       Step 5  Wait for user confirmation before overwriting
-```
+## Track A: opinion writing
 
-## The 5 forced actions
+1. Diagnose 6 problem types: transition-word glue, antithesis triads, aphorism endings, uniform abstraction level, structuralism obsession, over-dense paragraphs
+2. Rewrite with 5 mandatory moves: open with a concrete scene, break symmetric structures, add human imperfections to each paragraph, end without an aphorism, delete transition words
+3. Check abstract-concrete alternation
 
-- **A. Open with a concrete scene** — a date, a number, a feeling, a thing that happened. Not an abstract topic sentence.
-- **B. Break symmetry** — anywhere three or more items line up in parallel, kill at least one. Let the structure be uneven.
-- **C. Insert "I"-breaks in every paragraph** — hesitation, self-deprecation, contradiction, revision. A paragraph that reads clean reads fake.
-- **D. Don't end on a punchline** — let the last line settle, not peak.
-- **E. Delete transition words** — however, therefore, moreover, in conclusion, what's more, worth noting.
+## Track B: technical retelling
 
-## Abstract-concrete alternation
+1. Diagnose 8 problem types: Europeanized syntax, colloquial metaphors, dangling pronouns, terminology drift, spelled-out numbers, points buried in prose, vague judgments, intros without a value statement
+2. Rewrite with 12 elements: value-first intro, framing sentence + lists, concrete subjects, natural Chinese word order, unified terminology, precise formal wording, Arabic numerals, parenthetical annotations, bolded key sentences, explicit causality, short noun-phrase headings, restrained endings
+3. Final check: pronouns, numbers, headings, terminology anchors
 
-The deepest tell of AI prose is a **flat abstraction level**. Real writers oscillate: idea → detail → idea → detail.
+## Output convention
 
-Tag every paragraph after rewriting: abstract or concrete? Two abstract paragraphs in a row means you need to drop in a number, a quote, or an action.
-
-## Install
-
-1. Clone into your Claude Code skills directory:
-
-```bash
-git clone https://github.com/anneheartrecord/de-ai-flavor.git ~/.claude/skills/de-ai-flavor
-```
-
-2. Create your **personal style profile** (see `examples/style-profile-example.md`), and place it at:
-
-```
-~/.claude/projects/<your-project-slug>/memory/writing_style.md
-```
-
-3. Edit Step 0 in `SKILL.md` so it points to your style profile path.
+- Always produce a before/after comparison first; only overwrite the original file after user confirmation
+- Prefer deleting over adding; the goal is authenticity, not verbosity
 
 ## Usage
 
-In Claude Code, just say:
-
-- "Run de-ai-flavor on this"
-- "Strip the AI tone"
-- "Polish this to sound more like me"
-
-Claude follows the 5-step process, hands you a before/after diff, and waits for explicit confirmation before overwriting the source file.
-
-## What does a style profile look like
-
-Don't copy someone else's. Your profile has to come from 3–5 of your own published pieces.
-
-`examples/style-profile-example.md` is a template — copy the structure, fill in your own.
-
-## Why not just prompt a one-shot rewrite
-
-A single prompt rewrite still leaves AI tone — it just swaps one flavor for another.
-
-This skill forces the model through "diagnose → stepwise edit → alternation check → diff → confirm" because that's how it sees its own AI tics and edits against concrete actions, instead of vibing through a rewrite.
+Drop this repository into your agent skills directory (e.g. `~/.claude/skills/de-ai-flavor/`) and say "remove the AI flavor" or "polish this piece" to trigger it. Replace the personal style-guide paths referenced in the skill with your own style files.
 
 ## License
 

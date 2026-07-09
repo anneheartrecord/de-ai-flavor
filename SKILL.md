@@ -1,7 +1,7 @@
 ---
 name: de-ai-flavor
-description: Rewrite Markdown / tweets / long-form posts to strip AI tone and produce real-human writing. Use when the user says "remove AI feel", "polish this", "make it sound more human", "this reads too AI", or any variant. Works on Chinese and English text.
-version: 0.1.0
+description: Rewrite Markdown / tweets / long-form posts to strip AI tone. Classifies the text first (opinion writing vs technical retelling) and applies the matching track — opinion pieces get rewritten toward a human voice, technical retellings toward precise formal prose. The two directions are opposite; never mix them. Use when the user says "remove AI feel", "polish this", "make it sound more human", "this reads too AI", or any variant. Works on Chinese and English text.
+version: 0.2.0
 ---
 
 # de-ai-flavor
@@ -14,7 +14,7 @@ This skill **does not invent voice**. It needs a personal style profile to rewri
 
 - User hands over a draft and asks to remove AI tone
 - User says: "polish this", "less AI please", "make it sound like me", "rewrite this in my voice"
-- After generating any public-facing post / tweet / blog Markdown — run it automatically before finalizing
+- After generating any public-facing post / tweet / blog Markdown — run it automatically before finalizing (technical retellings included, via Track B)
 
 ## When NOT to use
 
@@ -27,134 +27,170 @@ This skill **does not invent voice**. It needs a personal style profile to rewri
 Before first use, the user must create a personal style profile. Default expected location:
 
 ```
-~/.claude/projects/<project-slug>/memory/writing_style.md
+~/.claude/writing-style.md   (or any path the user designates)
 ```
 
-If the file is missing, the skill should ask the user where their style profile lives, or help them bootstrap one from 3–5 of their best existing pieces.
+If the profile doesn't exist, offer to build one: ask the user for 3-5 pieces they wrote themselves and are proud of, extract the patterns (see `examples/style-profile-example.md` for the structure), and save the profile. Do not proceed with rewriting until a profile exists — rewriting against no profile just produces different-flavored AI text.
 
-A good style profile defines:
+## Step 0: read the profile, then classify the text (critical fork)
 
-1. Narrative structure (does the author open with a scene? a number? a feeling?)
-2. Sentence rhythm (long-short alternation? short sentences as standalone paragraphs?)
-3. Tone (self-deprecating? hesitant? colloquial words to keep?)
-4. Conclusion style (do they end on a quiet beat or a punchline?)
-5. AI markers to ban (transition words, symmetric structures, table summaries, etc.)
-6. Forced rewrite actions (concrete steps to apply on every pass)
+Read the style profile. Then decide which track the draft belongs to:
 
-An example profile lives in `examples/style-profile-example.md`.
+| Genre | Signals | Track | What "AI flavor" means here |
+|---|---|---|---|
+| Opinion writing | tweets, essays, personal takes, reviews | **A** | Too symmetric, too abstract, no human imperfections → rewrite toward a **colloquial human voice** |
+| Technical retelling | translated interviews/papers, tech-blog summaries, podcast digests | **B** | Translationese, Europeanized syntax, sloppy colloquial metaphors, terminology drift → rewrite toward **precise formal prose** |
 
-## Process
+**The two tracks move in opposite directions. Never mix them.** Adding hesitation and broken symmetry to a technical retelling ruins it; adding jargon-dense lists to a personal essay ruins that. When in doubt, ask the user which track applies.
 
-### Step 0: Load the style profile
+---
 
-Open the profile file. Read it fully. Keep it in context for the whole pass.
+## Track A: opinion writing
 
-### Step 1: Diagnose — don't rewrite yet
+### Step A1: diagnose first, don't rush to rewrite
 
-Read the original draft once. Find every instance of these 6 AI-tone problems and **list them for the user**:
+Read the draft once and list every instance of these 6 problem types **for the user to see**:
 
-1. **Transition glue**: however, therefore, in conclusion, moreover, furthermore, worth noting that, what's more (然而、因此、综上、不仅、更重要的是)
-2. **Symmetric triples**: "not A, but B" repeated, three-item parallel structures stacked
-3. **Punchline endings**: every paragraph closes with a polished aphorism
-4. **Flat abstraction**: the whole piece floats at concept level, never lands on a specific detail
-5. **Structuralist itch**: 1/2/3/4 numbered lists, symmetric subheads, summary tables
-6. **Over-stuffed paragraphs**: every sentence delivers value — no hesitation, no self-correction, no breathing room
+1. **Transition-word glue**: however / therefore / moreover / more importantly / it's worth noting
+2. **Antithesis triads**: "not A, but B" appearing repeatedly; "X, Y, Z" parallel triples
+3. **Aphorism endings**: every paragraph closing on a polished takeaway
+4. **Uniform abstraction level**: the whole piece stays at "judgment" / "cognition" altitude, never dropping into concrete detail
+5. **Structuralism obsession**: neat 1-2-3-4 splits, summary tables, symmetric headings
+6. **Over-dense paragraphs**: every sentence delivers value; no redundancy, hedging, self-correction, or hesitation
 
-Output format:
+Diagnosis output format:
 
 ```
-[AI-tone diagnosis]
-1. Paragraph X — [problem type] — "<original snippet>"
+[AI-flavor diagnosis]
+1. Paragraph X: [problem type] - "quoted fragment"
 2. ...
 
-N issues found.
+N spots to fix.
 ```
 
-### Step 2: Apply the 5 forced rewrite actions
+### Step A2: rewrite with 5 mandatory moves
 
-These are the core of the skill. Apply each one:
+**A. Recall a concrete scene before writing** → check the opening: does it start from a specific event / number / feeling? If not, fix it.
 
-- **A. Open with a concrete scene.** Not "I want to talk about X." Start from a moment — a date, a number, a feeling, a thing that happened.
-- **B. Break symmetry.** Any time three or more items line up in parallel, kill at least one. Let the structure be uneven.
-- **C. Insert "I"-breaks in every paragraph.** Each paragraph needs hesitation, self-deprecation, contradiction, or revision. If the paragraph reads clean, it reads fake.
-- **D. Don't end on a punchline.** The best endings settle, they don't peak. Let the last line be quiet.
-- **E. Delete transition words.** Grep the whole draft for the words listed in problem 1. Replace with paragraph breaks.
+**B. Ban all symmetric structure** → find antithesis, parallelism, triads; break at least one element so the text is slightly "imperfect".
 
-### Step 3: Check abstract-concrete alternation
+**C. Add the author's cracks to every paragraph** → after rewriting, ask per paragraph: is there hesitation, self-mockery, contradiction, or correction? If none, add one.
 
-The deepest tell of AI writing is **flat abstraction level**. Walk through the rewrite paragraph by paragraph and tag each one "abstract" or "concrete":
+**D. Don't end on an aphorism** → if the ending is a climactic summary, flatten it into a quiet close.
 
-- All-abstract paragraph → drop in a detail (number, scene, quote, physical action)
-- All-concrete paragraph → pull one feeling up to an idea (but don't punchline it)
+**E. Delete transition words** → grep the full text for glue words; delete them or replace with a paragraph break.
 
-Target rhythm: abstract → concrete → abstract → concrete. Never two abstracts in a row.
+### Step A3: abstract-concrete alternation check
 
-### Step 4: Output a before/after diff — don't overwrite yet
+Label each paragraph "abstract" or "concrete".
+- All-abstract paragraph → drop in one detail (number, scene, dialogue fragment, action)
+- All-concrete paragraph → add one sentence that lifts the feeling into a judgment (but don't aphorize it)
+
+Ideal rhythm: abstract-concrete-abstract-concrete, alternating.
+
+---
+
+## Track B: technical retelling
+
+> Track B's enemy is **translationese and sloppy colloquialism**, not neatness. Lists, tables, terminology, and bold emphasis are all assets in this genre.
+
+### Step B1: diagnose (list all 8 problem types for the user)
+
+1. **Europeanized syntax**: patient-as-subject constructions ("weight-level continual learning cannot be participated in"), inverted-then-recovered word order, literal relative-clause translations
+2. **Sloppy colloquial metaphors**: "crashes down", "can't carry the decision", "bloodbath" — in technical prose, replace with precise formal verbs
+3. **Dangling pronouns**: he / they / this / that thing with unclear referents forcing re-reads
+4. **Terminology drift**: the same concept randomly switching between synonyms with no fixed anchor
+5. **Spelled-out numbers**: "ninety-three percent", "fifty to one" instead of 93%, 50:1
+6. **Points buried in prose**: three parallel points crammed into one paragraph with no framing sentence + list
+7. **Vague judgments**: negation-shaped statements ("no single layer is enough") instead of direct characterization ("the layers are interdependent")
+8. **Intro without a value statement**: the lead only cites the source, never tells the reader what the piece delivers
+
+### Step B2: rewrite with 12 elements
+
+1. **Value-first intro**: the lead states what the piece delivers before the body starts
+2. **Framing sentence + lists**: parallel information gets a framing sentence, then a "**bold label**: explanation" list
+3. **Concrete subjects**: replace pronouns with named entities (people / companies / systems); complete the subjects in headings too
+4. **Natural Chinese word order** (for Chinese text): rewrite Europeanized patient-first constructions into agent-verb-object sentences
+5. **Unified, domain-correct terminology**: pick one expression per key concept and reuse it throughout; use the proper term at first mention and add a one-clause mechanism explanation
+6. **Precise formal wording**: colloquial phrases → accurate verbs ("can't carry the decision" → "cannot serve as a complete basis for the decision")
+7. **Arabic numerals**: 1%, 93%, 50:1, 1998 - 2026
+8. **Parenthetical annotations** (signature move): term explanation `402 (Payment Required)`, concept classification `large publishers (high-traffic sites)`, author asides `(I wasn't familiar with it either)`
+9. **Bold the peak sentence**: one full key-conclusion sentence bolded per section; "not only A, but B" escalation works as a section close
+10. **Explicit causality**: add the conclusion sentence; leave no inference gaps
+11. **Short noun-phrase headings that state the conclusion**: "The limits of existing benchmarks"
+12. **Restrained endings**: close on a plain conclusion, no rousing aphorism
+
+### Step B3: final check
+
+- Search the full text for pronouns; confirm every referent is unambiguous
+- Search for spelled-out numbers and repeated "not A but B" constructions; fix each
+- Spot-check 3 section headings: do they state a conclusion around a core term?
+- Verify terminology anchors: one concept, one spelling, throughout
+
+---
+
+## Output (both tracks)
+
+### Produce a before/after comparison
+
+**Do not overwrite the original file directly.** Give the user a comparison first:
 
 ```
 ## What changed
-(one paragraph: what was done, where the biggest changes are, why)
+(one paragraph: what was done, the key fixes, why)
 
-## Key edits
+## Key diffs
 
-### Edit 1: Opening
-Before: ...
-After:  ...
-Why:    ...
-
-### Edit 2: ...
-...
+### Change 1: opening
+Before: xxx
+After: xxx
+Why: xxx
 
 ## Full rewrite
-(the complete rewritten draft)
+(complete rewritten version)
 ```
 
-### Step 5: Wait for confirmation before writing
+### Wait for confirmation before writing files
 
-Do not overwrite the source file until the user explicitly says "OK" / "apply" / "覆盖" / "confirm".
+Until the user explicitly says "OK, overwrite", **output the comparison only**. After confirmation, use Edit / Write to update the original file.
 
-## Anti-example
+## Anti-examples and positive examples
 
-```
-However, the rise of AI is reshaping content creation.
-It's not a tool change — it's a paradigm shift.
-We need to rethink three things:
-1. The nature of content
-2. The role of creators
-3. The position of platforms
-In conclusion, the future belongs to those who understand both AI and humanity.
-```
-
-Hits every problem: however / not A but B / numbered triple / in conclusion / aphorism close / 100% abstract.
-
-## Positive example
+### Track A anti-example (opinion-piece AI flavor)
 
 ```
-May 22 was my last day. I had dinner with old colleagues that week. People kept asking why I left. I thought about it for a while and the real answer turned out to be simple:
-
-My sense of self got a little too strong.
-
-It sounds kind of edgy when I say it out loud. But it's the most honest reason I have.
+However, content creation in the AI era is undergoing a paradigm shift.
+It is not merely a tool change, but a reshaping of the underlying logic.
+We need to rethink:
+1. What is the essence of content
+2. What is the value of the creator
+In summary, the future belongs to creators who understand both AI and humanity.
 ```
 
-Concrete opening (date, dinner, the question), self-deprecation ("edgy"), short sentences, no symmetry.
+Every problem at once: however / not-A-but-B / filler list / in-summary / aphorism ending / wall-to-wall abstraction.
+
+### Track B anti-example (technical-retelling AI flavor = translationese + sloppy colloquialism)
+
+```
+Two things are crashing down at once. One, traffic grows 1000x and costs explode. Two, bots don't click ads.
+A single score can't carry the whole decision; it can't tell you what users care about.
+No single layer taken alone is enough. How do they use AI internally, anyway?
+```
+
+### Track B positive rewrite
+
+```
+Two forces are upending the status quo:
+1. Total internet traffic grows 1000x: server, CPU, and bandwidth costs explode, and someone has to pay.
+2. **Bots don't click ads**: the business model financed by human ad views simply stops working against agents.
+
+A single score cannot serve as a complete basis for the decision; it cannot reflect which features users care about.
+The layers of the system are interdependent. How Cloudflare uses AI internally.
+```
 
 ## Notes
 
-- Emoji-numbered subheads (1️⃣ 2️⃣) **are allowed** if the user's style profile permits them. They're not inherently AI.
-- Technical writing (code, API tables, model comparisons) can stay slightly more formal — but skeleton, rhythm, tone must still follow the profile.
-- "Sounding human" does not mean rambling. Real ≠ verbose. Cut first, then check.
-- Cutting words beats adding words. AI-heavy drafts usually need 20–30% removed to feel right.
-
-## Project layout
-
-```
-de-ai-flavor/
-├── SKILL.md                          ← you are here
-├── README.md                         ← Chinese intro
-├── README_EN.md                      ← English intro
-├── LICENSE
-└── examples/
-    ├── style-profile-example.md      ← what a personal style profile looks like
-    └── before-after-example.md       ← a real rewrite, showing the full process
-```
+- In Track B, lists, tables, bold text, and English terminology are **not** AI flavor — they are the genre's assets
+- Don't chase "human feel" into rambling; the goal is authenticity, not verbosity
+- Deleting beats adding (Track A); Track B may add length for mechanism explanations — better slightly long than leaving a comprehension gap
+- Keep the style profile as the single source of truth; this skill is the process, the profile is the rules
